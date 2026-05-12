@@ -59,7 +59,7 @@ def test_fetch_subscription_status():
     assert status["qib"] == 38.40
     assert status["nii"] == 12.10
     assert status["retail"] == 3.20
-    assert status["total"] == pytest.approx((38.40 + 12.10 + 3.20) / 3, abs=0.1)
+    assert status["avg_subscription"] == pytest.approx((38.40 + 12.10 + 3.20) / 3, abs=0.1)
 
 @rsps.activate
 def test_fetch_subscription_status_empty_table():
@@ -68,3 +68,32 @@ def test_fetch_subscription_status_empty_table():
              body="<html><body></body></html>", status=200)
     status = fetch_subscription_status("unknown-co")
     assert status == {}
+
+ALLOTMENT_HTML_MATCH = """
+<html><body>
+<p>Allotment Date: 20 May 2026</p>
+</body></html>
+"""
+
+ALLOTMENT_HTML_NO_MATCH = """
+<html><body>
+<p>No allotment information available.</p>
+</body></html>
+"""
+
+@rsps.activate
+def test_fetch_allotment_status_found():
+    rsps.add(rsps.GET,
+             "https://www.chittorgarh.com/ipo/demo-corp/allotment/",
+             body=ALLOTMENT_HTML_MATCH, status=200)
+    result = fetch_allotment_status("demo-corp")
+    assert "allotment_date" in result
+    assert "2026" in result["allotment_date"]
+
+@rsps.activate
+def test_fetch_allotment_status_not_found():
+    rsps.add(rsps.GET,
+             "https://www.chittorgarh.com/ipo/demo-corp/allotment/",
+             body=ALLOTMENT_HTML_NO_MATCH, status=200)
+    result = fetch_allotment_status("demo-corp")
+    assert result == {}

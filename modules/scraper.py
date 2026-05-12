@@ -17,7 +17,7 @@ def _get(url: str) -> BeautifulSoup | None:
         r = requests.get(url, headers=HEADERS, timeout=15)
         r.raise_for_status()
         return BeautifulSoup(r.text, "lxml")
-    except Exception:
+    except requests.exceptions.RequestException:
         return None
 
 
@@ -37,15 +37,19 @@ def fetch_active_ipos() -> list[dict]:
             continue
         price_text = cols[3]  # e.g. "72-76" or "76"
         parts = price_text.replace("Rs.", "").strip().split("-")
-        price_low = float(parts[0].strip())
-        price_high = float(parts[-1].strip())
+        try:
+            price_low = float(parts[0].strip())
+            price_high = float(parts[-1].strip())
+            lot_size = int(cols[4].replace(",", ""))
+        except (ValueError, IndexError):
+            continue
         ipos.append({
             "company_name": cols[0],
             "open_date": cols[1],
             "close_date": cols[2],
             "price_band_low": price_low,
             "price_band_high": price_high,
-            "lot_size": int(cols[4].replace(",", "")),
+            "lot_size": lot_size,
             "exchange": "NSE",
         })
     return ipos
@@ -79,7 +83,7 @@ def fetch_subscription_status(ipo_slug: str) -> dict:
             data["nii"] = val
         elif "retail" in label:
             data["retail"] = val
-    data["total"] = (data["qib"] + data["nii"] + data["retail"]) / 3
+    data["avg_subscription"] = (data["qib"] + data["nii"] + data["retail"]) / 3
     return data
 
 
