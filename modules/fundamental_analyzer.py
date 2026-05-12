@@ -43,6 +43,8 @@ def fetch_financials(symbol: str) -> dict:
                 data["debt_equity"] = val
             elif "opm" in name or "ebitda" in name:
                 data["ebitda_margin"] = val
+            elif "price / sales" in name or "p/s" in name:
+                data["ps_ratio"] = val
 
     pl_section = soup.find("section", id="profit-loss")
     if pl_section:
@@ -51,7 +53,7 @@ def fetch_financials(symbol: str) -> dict:
             if header and "revenue" in header.get_text(strip=True).lower():
                 cells = [td.get_text(strip=True).replace(",", "") for td in row.find_all("td")]
                 nums = []
-                for c in cells[-3:]:
+                for c in cells[-4:]:
                     try:
                         nums.append(float(c))
                     except ValueError:
@@ -60,6 +62,41 @@ def fetch_financials(symbol: str) -> dict:
                     cagr = ((nums[-1] / nums[0]) ** (1 / max(len(nums) - 1, 1)) - 1) * 100
                     data["revenue_growth_3y"] = round(cagr, 2)
                 break
+
+    # Promoter holding from shareholding section
+    sh_section = soup.find("section", id="shareholding")
+    if sh_section:
+        for row in sh_section.find_all("tr"):
+            cells = row.find_all("td")
+            header = row.find("th")
+            if header and "promoter" in header.get_text(strip=True).lower():
+                if cells:
+                    val_text = cells[-1].get_text(strip=True).replace("%", "").replace(",", "")
+                    try:
+                        data["promoter_holding"] = float(val_text)
+                    except ValueError:
+                        pass
+                break
+
+    # Peer average P/E from peers table
+    peers_section = soup.find("section", id="peers")
+    if peers_section:
+        table = peers_section.find("table")
+        if table:
+            # Find P/E column index from header
+            headers = [th.get_text(strip=True).lower() for th in table.find_all("th")]
+            pe_col = next((i for i, h in enumerate(headers) if "p/e" in h), None)
+            if pe_col is not None:
+                pe_values = []
+                for row in table.find_all("tr")[1:]:  # skip header row
+                    cols = row.find_all("td")
+                    if len(cols) > pe_col:
+                        try:
+                            pe_values.append(float(cols[pe_col].get_text(strip=True).replace(",", "")))
+                        except ValueError:
+                            pass
+                if pe_values:
+                    data["peer_avg_pe"] = round(sum(pe_values) / len(pe_values), 2)
 
     return data
 
@@ -90,4 +127,4 @@ def compute_fundamental_score(data: dict) -> float:
         pe_ratio_norm = min(max(1.0 - (pe / (peer_pe * 2)), 0.0), 1.0)
         score += pe_ratio_norm * 10 * 0.15
 
-    return round(min(score, 10.0), 2)
+    return round(min(max(score, 0.0), 10.0), 2)
