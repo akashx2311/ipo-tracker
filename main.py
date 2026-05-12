@@ -229,11 +229,52 @@ def run_listing_day(ipo_id: str, ticker_ns: str):
     })
 
 
+def run_intraday_update():
+    """Every 15 min on listing day — fetch price data and update SAP for listing IPOs."""
+    today_str = date.today().strftime("%Y%m%d")
+    for ipo_id, ipo in list(_ACTIVE_IPOS.items()):
+        listing_date = ipo.get("listing_date", "")
+        if listing_date != today_str:
+            continue
+        ticker = ipo_id.replace("_", "") + ".NS"
+        df = fetch_intraday(ticker)
+        if df.empty:
+            continue
+        tech = compute_technicals(df)
+        sap_client.write_analysis({
+            "MANDT": config.SAP_CONN["client"],
+            "IPO_ID": ipo_id,
+            "RSI_15M": tech["rsi"],
+            "SUPPORT_LEVEL": tech["support"],
+            "RESIST_LEVEL": tech["resistance"],
+            "CURRENCY_KEY": "INR",
+        })
+
+
+def run_listing_summary():
+    """15:45 on listing day — send Stage 4 WhatsApp alert for listing IPOs."""
+    today_str = date.today().strftime("%Y%m%d")
+    for ipo_id, ipo in list(_ACTIVE_IPOS.items()):
+        listing_date = ipo.get("listing_date", "")
+        if listing_date != today_str:
+            continue
+        ticker = ipo_id.replace("_", "") + ".NS"
+        run_listing_day(ipo_id, ticker)
+
+
 def start_scheduler():
     scheduler = BlockingScheduler(timezone="Asia/Kolkata")
     scheduler.add_job(run_daily_scan, CronTrigger(hour=9, minute=0))
     scheduler.add_job(run_close_reminder, CronTrigger(hour=9, minute=5))
     scheduler.add_job(run_allotment_check, CronTrigger(hour=9, minute=10))
+    # Listing day: intraday update every 15 min from 09:45 to 15:30
+    scheduler.add_job(
+        run_intraday_update,
+        CronTrigger(hour="9-15", minute="45,0,15,30", day_of_week="mon-fri",
+                    timezone="Asia/Kolkata"),
+    )
+    # Listing day: send Stage 4 summary at 15:45
+    scheduler.add_job(run_listing_summary, CronTrigger(hour=15, minute=45))
     scheduler.start()
 
 

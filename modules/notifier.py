@@ -31,6 +31,7 @@ def build_close_reminder_message(
     qib: float,
     nii: float,
     retail: float,
+    total: float,
     gmp_pct: float,
     verdict: str,
 ) -> str:
@@ -38,7 +39,8 @@ def build_close_reminder_message(
         f"⏰ *CLOSE REMINDER: {company_name}*\n\n"
         f"📅 Closes: {close_date}\n\n"
         f"📈 Subscription:\n"
-        f"  QIB: {qib:.2f}x | NII: {nii:.2f}x | Retail: {retail:.2f}x\n"
+        f"  QIB: {qib:.1f}x | NII: {nii:.1f}x | Retail: {retail:.1f}x\n"
+        f"  Avg: {total:.1f}x\n"
         f"🔮 GMP: {gmp_pct:+.1f}%\n\n"
         f"*Verdict: {verdict}*"
     )
