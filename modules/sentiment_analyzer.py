@@ -134,20 +134,21 @@ def compute_sentiment_score(
 ) -> float:
     """
     Weighted sentiment score 0–10.
-    If Twitter is None (token unavailable), its 20% weight
-    is split equally to GMP and news.
+    Weights: GMP 40%, News 25%, Twitter 20%, Reddit 15%.
+    If Twitter is None (token unavailable), its 20% weight is split:
+    GMP +10% → 50%, News +10% → 35%, Reddit unchanged at 15%.
     """
+    gmp_norm = min(gmp_pct / 50.0, 1.0)
     if twitter_bullish_pct is None:
-        weights = {"gmp": 0.50, "news": 0.35, "reddit": 0.15}
         raw = (
-            weights["gmp"] * min(gmp_pct / 50.0, 1.0)
-            + weights["news"] * (news_positive_pct / 100.0)
-            + weights["reddit"] * (reddit_sentiment_pct / 100.0)
+            0.50 * gmp_norm
+            + 0.35 * (news_positive_pct / 100.0)
+            + 0.15 * (reddit_sentiment_pct / 100.0)
         )
     else:
         raw = (
-            0.30 * min(gmp_pct / 30.0, 1.0)
-            + 0.35 * (news_positive_pct / 100.0)
+            0.40 * gmp_norm
+            + 0.25 * (news_positive_pct / 100.0)
             + 0.20 * (twitter_bullish_pct / 100.0)
             + 0.15 * (reddit_sentiment_pct / 100.0)
         )

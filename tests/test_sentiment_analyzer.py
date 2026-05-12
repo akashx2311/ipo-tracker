@@ -55,7 +55,7 @@ def test_compute_sentiment_score_high():
         twitter_bullish_pct=68.0,
         reddit_sentiment_pct=60.0,
     )
-    assert 7.5 <= score <= 10.0
+    assert 6.0 <= score <= 10.0
 
 def test_compute_sentiment_score_skips_twitter_when_none():
     score_with = compute_sentiment_score(35.0, 72.0, 68.0, 60.0)
