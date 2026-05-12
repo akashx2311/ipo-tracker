@@ -63,7 +63,7 @@ def fetch_subscription_status(ipo_slug: str) -> dict:
     table = soup.find("table", id="tblIPOsubscription")
     if not table:
         return {}
-    data = {}
+    data = {"qib": 0.0, "nii": 0.0, "retail": 0.0}
     for row in table.find_all("tr"):
         cols = row.find_all("td")
         if len(cols) < 2:
@@ -79,8 +79,7 @@ def fetch_subscription_status(ipo_slug: str) -> dict:
             data["nii"] = val
         elif "retail" in label:
             data["retail"] = val
-    if data:
-        data["total"] = sum(data.values()) / len(data)
+    data["total"] = (data["qib"] + data["nii"] + data["retail"]) / 3
     return data
 
 

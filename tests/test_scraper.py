@@ -60,3 +60,11 @@ def test_fetch_subscription_status():
     assert status["nii"] == 12.10
     assert status["retail"] == 3.20
     assert status["total"] == pytest.approx((38.40 + 12.10 + 3.20) / 3, abs=0.1)
+
+@rsps.activate
+def test_fetch_subscription_status_empty_table():
+    rsps.add(rsps.GET,
+             "https://www.chittorgarh.com/ipo/unknown-co/subscription/",
+             body="<html><body></body></html>", status=200)
+    status = fetch_subscription_status("unknown-co")
+    assert status == {}
