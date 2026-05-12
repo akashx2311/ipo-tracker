@@ -1,6 +1,6 @@
 from unittest.mock import patch, MagicMock
 import pytest
-from modules.notifier import WhatsAppNotifier, build_open_message, build_listing_message
+from modules.notifier import WhatsAppNotifier, build_open_message, build_listing_message, build_allotment_message
 
 def test_build_open_message_contains_company_name():
     msg = build_open_message(
@@ -52,3 +52,18 @@ def test_send_whatsapp_returns_none_on_failure():
         msg_id = notifier.send("test")
 
     assert msg_id is None
+
+def test_build_allotment_message_contains_required_fields():
+    msg = build_allotment_message(
+        company_name="Demo Corp Ltd",
+        total_subscription=45.3,
+        allotment_odds="1 in 14",
+        refund_timeline="T+2 days",
+        allotment_date="16 May",
+        listing_date="19 May",
+    )
+    assert "Demo Corp Ltd" in msg
+    assert "1 in 14" in msg
+    assert "T+2 days" in msg
+    assert "19 May" in msg
+

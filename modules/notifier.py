@@ -47,12 +47,16 @@ def build_close_reminder_message(
 def build_allotment_message(
     company_name: str,
     total_subscription: float,
+    allotment_odds: str,
+    refund_timeline: str,
     allotment_date: str,
     listing_date: str,
 ) -> str:
     return (
         f"🎯 *ALLOTMENT: {company_name}*\n\n"
         f"📊 Total Subscription: {total_subscription:.2f}x\n"
+        f"🎲 Allotment Odds: {allotment_odds}\n"
+        f"💸 Refund Timeline: {refund_timeline}\n"
         f"📅 Allotment Date: {allotment_date}\n"
         f"🏛️ Listing Date: {listing_date}"
     )
