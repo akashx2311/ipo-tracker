@@ -1,0 +1,54 @@
+from unittest.mock import patch, MagicMock
+import pytest
+from modules.notifier import WhatsAppNotifier, build_open_message, build_listing_message
+
+def test_build_open_message_contains_company_name():
+    msg = build_open_message(
+        company_name="Demo Corp Ltd",
+        price_band_low=72, price_band_high=76,
+        lot_size=195, open_date="12 May", close_date="14 May",
+        fundamental_score=7.2, sentiment_score=8.1,
+        gmp_pct=36.0, verdict="SUBSCRIBE",
+    )
+    assert "Demo Corp Ltd" in msg
+    assert "72" in msg
+    assert "SUBSCRIBE" in msg
+
+def test_build_listing_message_contains_prices():
+    msg = build_listing_message(
+        company_name="Demo Corp Ltd",
+        issue_price=76, listing_open=91,
+        listing_gain_pct=19.7, cmp=88.0,
+        rsi=62.0, support=84.0, resistance=98.0,
+        volume_ratio=4.2, verdict="HOLD",
+    )
+    assert "76" in msg
+    assert "91" in msg
+    assert "HOLD" in msg
+
+def test_send_whatsapp_calls_meta_api():
+    mock_response = MagicMock()
+    mock_response.status_code = 200
+    mock_response.json.return_value = {"messages": [{"id": "wamid.abc123"}]}
+
+    with patch("httpx.post", return_value=mock_response) as mock_post:
+        notifier = WhatsAppNotifier(
+            token="test_token",
+            phone_id="123456",
+            recipient="+91XXXXXXXXXX",
+        )
+        msg_id = notifier.send("Hello IPO world")
+
+    assert msg_id == "wamid.abc123"
+    mock_post.assert_called_once()
+
+def test_send_whatsapp_returns_none_on_failure():
+    mock_response = MagicMock()
+    mock_response.status_code = 400
+    mock_response.json.return_value = {"error": "bad request"}
+
+    with patch("httpx.post", return_value=mock_response):
+        notifier = WhatsAppNotifier("tok", "pid", "+91X")
+        msg_id = notifier.send("test")
+
+    assert msg_id is None
