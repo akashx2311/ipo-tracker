@@ -20,7 +20,7 @@ def build_open_message(
         f"📅 Open: {open_date} | Close: {close_date}\n\n"
         f"📊 Fundamental Score: {fundamental_score}/10\n"
         f"💬 Sentiment Score: {sentiment_score}/10\n"
-        f"🔮 GMP: +{gmp_pct:.1f}%\n\n"
+        f"🔮 GMP: {gmp_pct:+.1f}%\n\n"
         f"{verdict_emoji} *Verdict: {verdict}*"
     )
 
@@ -39,7 +39,7 @@ def build_close_reminder_message(
         f"📅 Closes: {close_date}\n\n"
         f"📈 Subscription:\n"
         f"  QIB: {qib:.2f}x | NII: {nii:.2f}x | Retail: {retail:.2f}x\n"
-        f"🔮 GMP: +{gmp_pct:.1f}%\n\n"
+        f"🔮 GMP: {gmp_pct:+.1f}%\n\n"
         f"*Verdict: {verdict}*"
     )
 
@@ -111,6 +111,6 @@ class WhatsAppNotifier:
             if response.status_code == 200:
                 data = response.json()
                 return data["messages"][0]["id"]
-        except Exception:
-            pass
+        except Exception as exc:
+            print(f"[notifier] send failed: {exc}")
         return None
