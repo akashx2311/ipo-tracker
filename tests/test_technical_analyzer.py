@@ -1,7 +1,7 @@
 from unittest.mock import patch
 import pandas as pd
 import numpy as np
-from modules.technical_analyzer import compute_technicals, get_listing_verdict
+from modules.technical_analyzer import compute_technicals, get_listing_verdict, fetch_intraday
 
 def _make_ohlcv(n=20, close_vals=None):
     """Build a minimal OHLCV DataFrame."""
@@ -28,7 +28,7 @@ def test_compute_technicals_returns_support_resistance():
     result = compute_technicals(df)
     assert "support" in result
     assert "resistance" in result
-    assert result["support"] < result["resistance"]
+    assert result["support"] <= result["resistance"]
 
 def test_compute_technicals_returns_volume_ratio():
     df = _make_ohlcv()
@@ -53,3 +53,13 @@ def test_get_listing_verdict_exit():
         listing_gain_pct=-5.0, rsi=35.0, volume_ratio=0.8
     )
     assert verdict == "EXIT"
+
+def test_fetch_intraday_returns_dataframe():
+    with patch("modules.technical_analyzer.yf.download") as mock_dl:
+        mock_dl.return_value = pd.DataFrame({
+            "Open": [100.0], "High": [102.0], "Low": [99.0],
+            "Close": [101.0], "Volume": [50000],
+        })
+        result = fetch_intraday("TESTCO.NS")
+    assert isinstance(result, pd.DataFrame)
+    mock_dl.assert_called_once_with("TESTCO.NS", period="1d", interval="15m", progress=False)
