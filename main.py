@@ -13,16 +13,15 @@ from modules.sentiment_analyzer import (
 from modules.technical_analyzer import fetch_intraday, compute_technicals, get_listing_verdict
 from modules.sap_client import SapClient
 from modules.notifier import (
-    WhatsAppNotifier,
+    TelegramNotifier,
     build_open_message, build_close_reminder_message,
     build_allotment_message, build_listing_message,
 )
 
-sap_client = SapClient(config.SAP_CONN)
-notifier = WhatsAppNotifier(
-    token=config.META_WA_TOKEN,
-    phone_id=config.META_WA_PHONE_ID,
-    recipient=config.META_WA_RECIPIENT,
+sap_client = SapClient(config.HANA_CONN)
+notifier = TelegramNotifier(
+    bot_token=config.TELEGRAM_BOT_TOKEN,
+    chat_id=config.TELEGRAM_CHAT_ID,
 )
 
 _ACTIVE_IPOS: dict[str, dict] = {}  # ipo_id -> ipo metadata
@@ -61,28 +60,28 @@ def run_daily_scan():
 
         today = date.today().strftime("%Y%m%d")
         sap_client.write_master({
-            "MANDT": config.SAP_CONN["client"],
+            "MANDT": config.HANA_MANDT,
             "IPO_ID": ipo_id,
             "COMPANY_NAME": ipo["company_name"],
             "EXCHANGE": ipo.get("exchange", "NSE"),
             "PRICE_BAND_LOW": ipo["price_band_low"],
             "PRICE_BAND_HIGH": ipo["price_band_high"],
-            "CURRENCY_KEY": "INR",
             "LOT_SIZE": ipo["lot_size"],
+            "OPEN_DATE": ipo["open_date"],
+            "CLOSE_DATE": ipo["close_date"],
             "STATUS": "OPEN",
-            "CREATED_AT": today,
         })
         sap_client.write_analysis({
-            "MANDT": config.SAP_CONN["client"],
+            "MANDT": config.HANA_MANDT,
             "IPO_ID": ipo_id,
             "FUNDAMENTAL_SCORE": fund_score,
             "VERDICT": verdict,
-            **{k: v for k, v in financials.items() if k in
+            **{k.upper(): v for k, v in financials.items() if k in
                ("revenue_growth_3y", "ebitda_margin", "debt_equity",
                 "pe_ratio", "promoter_holding")},
         })
         sap_client.write_sentiment({
-            "MANDT": config.SAP_CONN["client"],
+            "MANDT": config.HANA_MANDT,
             "IPO_ID": ipo_id,
             "SNAP_DATE": today,
             "GMP_PREMIUM": gmp["gmp_premium"],
@@ -91,7 +90,6 @@ def run_daily_scan():
             "TWITTER_BULLISH_PCT": twitter_pct or 0.0,
             "REDDIT_SENTIMENT": reddit_pct,
             "OVERALL_SCORE": sent_score,
-            "CURRENCY_KEY": "INR",
         })
 
         msg = build_open_message(
@@ -108,11 +106,11 @@ def run_daily_scan():
         )
         msg_id = notifier.send(msg)
         sap_client.write_notification({
-            "MANDT": config.SAP_CONN["client"],
+            "MANDT": config.HANA_MANDT,
             "NOTIF_ID": uuid.uuid4().hex,
             "IPO_ID": ipo_id,
             "STAGE": "OPEN",
-            "SENT_DATE": today,
+            "SENT_AT": today,
             "WA_MSG_ID": msg_id or "",
             "STATUS": "SENT" if msg_id else "FAILED",
         })
@@ -142,11 +140,11 @@ def run_close_reminder():
         )
         msg_id = notifier.send(msg)
         sap_client.write_notification({
-            "MANDT": config.SAP_CONN["client"],
+            "MANDT": config.HANA_MANDT,
             "NOTIF_ID": uuid.uuid4().hex,
             "IPO_ID": ipo_id,
             "STAGE": "CLOSE",
-            "SENT_DATE": today,
+            "SENT_AT": today,
             "WA_MSG_ID": msg_id or "",
             "STATUS": "SENT" if msg_id else "FAILED",
         })
@@ -168,11 +166,11 @@ def run_allotment_check():
         )
         msg_id = notifier.send(msg)
         sap_client.write_notification({
-            "MANDT": config.SAP_CONN["client"],
+            "MANDT": config.HANA_MANDT,
             "NOTIF_ID": uuid.uuid4().hex,
             "IPO_ID": ipo_id,
             "STAGE": "ALLOTMENT",
-            "SENT_DATE": today,
+            "SENT_AT": today,
             "WA_MSG_ID": msg_id or "",
             "STATUS": "SENT" if msg_id else "FAILED",
         })
@@ -195,7 +193,7 @@ def run_listing_day(ipo_id: str, ticker_ns: str):
     verdict = get_listing_verdict(gain_pct, tech["rsi"], tech["volume_ratio"])
 
     sap_client.write_analysis({
-        "MANDT": config.SAP_CONN["client"],
+        "MANDT": config.HANA_MANDT,
         "IPO_ID": ipo_id,
         "LISTING_OPEN": listing_open,
         "LISTING_GAIN_PCT": gain_pct,
@@ -203,7 +201,6 @@ def run_listing_day(ipo_id: str, ticker_ns: str):
         "SUPPORT_LEVEL": tech["support"],
         "RESIST_LEVEL": tech["resistance"],
         "VERDICT": verdict,
-        "CURRENCY_KEY": "INR",
     })
     msg = build_listing_message(
         company_name=ipo["company_name"],
@@ -219,7 +216,7 @@ def run_listing_day(ipo_id: str, ticker_ns: str):
     )
     msg_id = notifier.send(msg)
     sap_client.write_notification({
-        "MANDT": config.SAP_CONN["client"],
+        "MANDT": config.HANA_MANDT,
         "NOTIF_ID": uuid.uuid4().hex,
         "IPO_ID": ipo_id,
         "STAGE": "LISTING",
@@ -242,7 +239,7 @@ def run_intraday_update():
             continue
         tech = compute_technicals(df)
         sap_client.write_analysis({
-            "MANDT": config.SAP_CONN["client"],
+            "MANDT": config.HANA_MANDT,
             "IPO_ID": ipo_id,
             "RSI_15M": tech["rsi"],
             "SUPPORT_LEVEL": tech["support"],
@@ -279,13 +276,15 @@ def start_scheduler():
 
 
 if __name__ == "__main__":
+    import os
     import threading
     from api.server import app
     import uvicorn
 
+    port = int(os.environ.get("PORT", 8000))
     t = threading.Thread(
         target=uvicorn.run,
-        kwargs={"app": app, "host": "0.0.0.0", "port": 8000},
+        kwargs={"app": app, "host": "0.0.0.0", "port": port},
         daemon=True,
     )
     t.start()

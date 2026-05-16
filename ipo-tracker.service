@@ -1,0 +1,17 @@
+[Unit]
+Description=IPO Intelligence Tracker
+After=network.target
+
+[Service]
+Type=simple
+User=ipouser
+WorkingDirectory=/opt/ipo-tracker
+EnvironmentFile=/opt/ipo-tracker/.env
+ExecStart=/opt/ipo-tracker/venv/bin/python main.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

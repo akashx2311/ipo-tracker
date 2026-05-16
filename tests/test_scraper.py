@@ -7,25 +7,40 @@ from modules.scraper import (
     fetch_allotment_status,
 )
 
-NSE_IPO_HTML = """
+from datetime import datetime
+
+# Today's date for building mock open/close dates
+_TODAY = datetime.today()
+_OPEN  = f"{_TODAY.strftime('%d %b').lstrip('0')} - {_TODAY.strftime('%d %b')}"  # same-day range
+
+CHITTORGARH_DASHBOARD_HTML = f"""
 <html><body>
-<table class="mDataTable">
+<table>
+  <tr><th>Company</th><th>Issue Date</th></tr>
   <tr>
-    <th>Company Name</th><th>Open Date</th><th>Close Date</th>
-    <th>Issue Price (Rs)</th><th>Lot Size</th>
+    <td><a href="/ipo/demo-corp-ipo/999/">Demo Corp Ltd</a>{_OPEN}</td>
   </tr>
-  <tr>
-    <td>Demo Corp Ltd</td><td>12-May-2026</td><td>14-May-2026</td>
-    <td>72-76</td><td>195</td>
-  </tr>
+</table>
+</body></html>
+"""
+
+CHITTORGARH_DETAIL_HTML = f"""
+<html><body>
+<table>
+  <tr><td>Price Band</td><td>₹72 to ₹76</td></tr>
+  <tr><td>Lot Size</td><td>195 Shares</td></tr>
+  <tr><td>IPO Date</td><td>{_TODAY.strftime('%-d %b')} to {_TODAY.strftime('%-d %b, %Y')}</td></tr>
+  <tr><td>Listing At</td><td>BSE, NSE</td></tr>
 </table>
 </body></html>
 """
 
 @rsps.activate
 def test_fetch_active_ipos_returns_list():
-    rsps.add(rsps.GET, "https://www.nseindia.com/market-data/ipo",
-             body=NSE_IPO_HTML, status=200)
+    rsps.add(rsps.GET, "https://www.chittorgarh.com/ipo/ipo_dashboard.asp",
+             body=CHITTORGARH_DASHBOARD_HTML, status=200)
+    rsps.add(rsps.GET, "https://www.chittorgarh.com/ipo/demo-corp-ipo/",
+             body=CHITTORGARH_DETAIL_HTML, status=200)
     ipos = fetch_active_ipos()
     assert isinstance(ipos, list)
     assert len(ipos) == 1
@@ -35,7 +50,7 @@ def test_fetch_active_ipos_returns_list():
 
 @rsps.activate
 def test_fetch_active_ipos_returns_empty_on_error():
-    rsps.add(rsps.GET, "https://www.nseindia.com/market-data/ipo",
+    rsps.add(rsps.GET, "https://www.chittorgarh.com/ipo/ipo_dashboard.asp",
              body="", status=500)
     ipos = fetch_active_ipos()
     assert ipos == []

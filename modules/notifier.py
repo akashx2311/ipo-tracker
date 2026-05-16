@@ -89,30 +89,30 @@ def build_listing_message(
     )
 
 
-class WhatsAppNotifier:
-    def __init__(self, token: str, phone_id: str, recipient: str):
-        self._token = token
-        self._phone_id = phone_id
-        self._recipient = recipient
+class TelegramNotifier:
+    _API = "https://api.telegram.org/bot{token}/sendMessage"
+
+    def __init__(self, bot_token: str, chat_id: str):
+        self._token = bot_token
+        self._chat_id = chat_id
 
     def send(self, text: str) -> str | None:
-        """Send a text message via Meta Cloud API. Returns message ID or None on failure."""
-        url = f"https://graph.facebook.com/v19.0/{self._phone_id}/messages"
-        headers = {
-            "Authorization": f"Bearer {self._token}",
-            "Content-Type": "application/json",
-        }
+        """Send a Markdown message via Telegram Bot API. Returns message_id or None on failure."""
+        if not self._token or not self._chat_id:
+            print("[notifier] Telegram credentials not configured, skipping send")
+            return None
+        url = self._API.format(token=self._token)
         payload = {
-            "messaging_product": "whatsapp",
-            "to": self._recipient,
-            "type": "text",
-            "text": {"body": text},
+            "chat_id": self._chat_id,
+            "text": text,
+            "parse_mode": "Markdown",
         }
         try:
-            response = httpx.post(url, headers=headers, json=payload, timeout=15)
+            response = httpx.post(url, json=payload, timeout=15)
             if response.status_code == 200:
                 data = response.json()
-                return data["messages"][0]["id"]
+                return str(data["result"]["message_id"])
+            print(f"[notifier] Telegram API error {response.status_code}: {response.text}")
         except Exception as exc:
             print(f"[notifier] send failed: {exc}")
         return None

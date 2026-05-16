@@ -1,6 +1,6 @@
 from unittest.mock import patch, MagicMock
 import pytest
-from modules.notifier import WhatsAppNotifier, build_open_message, build_listing_message, build_allotment_message
+from modules.notifier import TelegramNotifier, build_open_message, build_listing_message, build_allotment_message
 
 def test_build_open_message_contains_company_name():
     msg = build_open_message(
@@ -26,31 +26,32 @@ def test_build_listing_message_contains_prices():
     assert "91" in msg
     assert "HOLD" in msg
 
-def test_send_whatsapp_calls_meta_api():
+def test_send_telegram_calls_api():
     mock_response = MagicMock()
     mock_response.status_code = 200
-    mock_response.json.return_value = {"messages": [{"id": "wamid.abc123"}]}
+    mock_response.json.return_value = {"result": {"message_id": 42}}
 
     with patch("httpx.post", return_value=mock_response) as mock_post:
-        notifier = WhatsAppNotifier(
-            token="test_token",
-            phone_id="123456",
-            recipient="+91XXXXXXXXXX",
-        )
+        notifier = TelegramNotifier(bot_token="test_token", chat_id="123456")
         msg_id = notifier.send("Hello IPO world")
 
-    assert msg_id == "wamid.abc123"
+    assert msg_id == "42"
     mock_post.assert_called_once()
 
-def test_send_whatsapp_returns_none_on_failure():
+def test_send_telegram_returns_none_on_failure():
     mock_response = MagicMock()
     mock_response.status_code = 400
     mock_response.json.return_value = {"error": "bad request"}
 
     with patch("httpx.post", return_value=mock_response):
-        notifier = WhatsAppNotifier("tok", "pid", "+91X")
+        notifier = TelegramNotifier(bot_token="tok", chat_id="123")
         msg_id = notifier.send("test")
 
+    assert msg_id is None
+
+def test_send_telegram_skips_when_no_credentials():
+    notifier = TelegramNotifier(bot_token="", chat_id="")
+    msg_id = notifier.send("test")
     assert msg_id is None
 
 def test_build_allotment_message_contains_required_fields():
@@ -66,4 +67,3 @@ def test_build_allotment_message_contains_required_fields():
     assert "1 in 14" in msg
     assert "T+2 days" in msg
     assert "19 May" in msg
-
